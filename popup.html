@@ -140,6 +140,38 @@
                     <button id="saveSettings" class="primary-button">Save Settings</button>
                     <p id="settingsStatus" class="inline-feedback" role="status" aria-live="polite"></p>
                 </section>
+                <section class="settings-card">
+                    <div class="settings-section-heading">
+                        <span class="settings-icon" aria-hidden="true">↻</span>
+                        <div>
+                            <h3>Automatic synchronization</h3>
+                            <p>Sync accepted solutions without opening the extension.</p>
+                        </div>
+                    </div>
+
+                    <label class="auto-sync-row">
+                        <div>
+                            <strong>Auto Sync</strong>
+                            <p id="autoSyncDescription">
+                                Upload new accepted solutions automatically.
+                            </p>
+                        </div>
+
+                        <input
+                            type="checkbox"
+                            id="autoSyncEnabled"
+                            class="auto-sync-toggle"
+                            role="switch"
+                            aria-describedby="autoSyncDescription"
+                        >
+                    </label>
+
+                    <p id="autoSyncStatus"
+                    class="inline-feedback"
+                    role="status"
+                    aria-live="polite">
+                    </p>
+                </section>
                 <p class="settings-footnote">Topic folders and language folders are organized automatically during sync.</p>
             </section>
         </main>

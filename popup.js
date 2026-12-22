@@ -989,6 +989,61 @@ cancelUpdateButton.addEventListener("click", async () => {
     //     `Skipped overwrite for ${filePath}.`;
 });
 
+const autoSyncToggle = document.getElementById("autoSyncEnabled");
+const autoSyncStatus = document.getElementById("autoSyncStatus");
+
+async function loadAutoSyncSetting() {
+
+    autoSyncToggle.disabled = true;
+
+    try {
+        const data = await chrome.storage.local.get([
+            "autoSyncEnabled"
+        ]);
+
+        autoSyncToggle.checked = data.autoSyncEnabled === true;
+        autoSyncToggle.disabled = false;
+
+    } catch (error) {
+        autoSyncStatus.textContent = "Could not load Auto Sync setting.";
+    }
+}
+
+autoSyncToggle.addEventListener("change", async () => {
+
+    const enabled = autoSyncToggle.checked;
+    autoSyncToggle.disabled = true;
+
+    try {
+        if (enabled) {
+            const data = await chrome.storage.local.get([
+                "githubToken",
+                "repoSettings"
+            ]);
+
+            if (!data.githubToken) {
+                throw new Error("Save your GitHub token first.");
+            }
+
+            resolveSettings(data.repoSettings);
+        }
+
+        await chrome.storage.local.set({
+            autoSyncEnabled: enabled
+        });
+
+        autoSyncStatus.textContent = enabled
+            ? "Auto Sync enabled."
+            : "Auto Sync disabled.";
+
+    } catch (error) {
+        autoSyncToggle.checked = !enabled;
+        autoSyncStatus.textContent = error.message;
+
+    } finally {
+        autoSyncToggle.disabled = false;
+    }
+});
 
 // -------------------------
 // Initialize popup
@@ -997,4 +1052,4 @@ cancelUpdateButton.addEventListener("click", async () => {
 loadSavedToken().catch(console.error);
 renderHistory().catch(console.error);
 loadSavedSettings().catch(console.error);
-
+loadAutoSyncSetting().catch(console.error);

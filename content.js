@@ -118,99 +118,166 @@ function extractEditorCode() {
 // -------------------------
 // Detect accepted submissions
 // -------------------------
+function getSubmissionResult() {
 
-function getAcceptedResult() {
-    const heading = document.querySelector(
+    const accepted = document.querySelector(
         '[class*="problems_problem_solved_successfully__"] h3'
     );
 
     if (
-        heading &&
-        heading.textContent.trim() === "Problem Solved Successfully" &&
-        heading.getClientRects().length > 0
+        accepted &&
+        accepted.textContent.trim() === "Problem Solved Successfully" &&
+        accepted.getClientRects().length > 0
     ) {
-        return heading;
+        return {
+            type: "accepted",
+            element: accepted
+        };
+    }
+
+    const rejected = [...document.querySelectorAll(
+        "h1, h2, h3, h4, h5, h6, [role='heading']"
+    )].find(element =>
+        element.getClientRects().length > 0 &&
+        /^(wrong answer|compilation error|runtime error|time limit exceeded|memory limit exceeded)/i
+            .test(element.textContent.trim())
+    );
+
+    if (rejected) {
+        return {
+            type: "rejected",
+            element: rejected
+        };
     }
 
     return null;
 }
 
-let submissionPending = false;
+let pendingSubmission = null;
 let previousResult = null;
 let submissionTimeout = null;
-let pendingSubmission = null;
-// Detect when the user clicks Submit
-document.addEventListener("click", (event) => {
+let detectionBlocked = false;
+
+function clearPendingSubmission() {
+    pendingSubmission = null;
+    previousResult = null;
+    clearTimeout(submissionTimeout);
+}
+
+function blockDetection(reason) {
+    clearPendingSubmission();
+    detectionBlocked = true;
+
+    console.warn(
+        "[GFG Sync]",
+        reason,
+        "Refresh the page before another automatic sync."
+    );
+}
+
+document.addEventListener("click", event => {
+
+    if (!event.isTrusted || detectionBlocked) return;
+    if (!(event.target instanceof Element)) return;
+    if (!location.pathname.startsWith("/problems/")) return;
+
     const button = event.target.closest(
         "button, [role='button']"
     );
 
     if (!button) return;
 
-    const buttonText = button.textContent.trim().toLowerCase();
+    const buttonText = button.textContent
+        .trim()
+        .replace(/\s+/g, " ")
+        .toLowerCase();
 
-    if (buttonText !== "submit" && buttonText !== "submit solution") {
+    if (
+        buttonText === "compile & run" ||
+        buttonText === "run code"
+    ) {
+        if (pendingSubmission) {
+            blockDetection("Run Code clicked during a pending submission.");
+        }
+
         return;
     }
 
-    previousResult = getAcceptedResult();
+    if (
+        buttonText !== "submit" &&
+        buttonText !== "submit solution"
+    ) {
+        return;
+    }
 
+    if (pendingSubmission) {
+        blockDetection("Overlapping submissions detected.");
+        return;
+    }
+
+    previousResult = getSubmissionResult();
     pendingSubmission = captureSubmission();
-    submissionPending = Boolean(pendingSubmission);
 
-    if (!submissionPending) return;
+    if (!pendingSubmission) return;
 
     console.log("[GFG Sync] Submission snapshot captured");
 
-    console.log("[GFG Sync] Submission detected");
-
-    clearTimeout(submissionTimeout);
-
-    // submissionTimeout = setTimeout(() => {
-    //     submissionPending = false;
-    // }, 120000);
+    submissionTimeout = setTimeout(() => {
+        blockDetection("Submission result timed out.");
+    }, 120000);
 
 }, true);
 
-// Monitor changes in the submission result
 const submissionObserver = new MutationObserver(() => {
 
-    if (!submissionPending) return;
+    if (!pendingSubmission || detectionBlocked) return;
 
-    const currentResult = getAcceptedResult();
+    if (
+        new URL(pendingSubmission.url).pathname !==
+        location.pathname
+    ) {
+        blockDetection("Problem page changed.");
+        return;
+    }
 
-    if (!currentResult) {
+    const result = getSubmissionResult();
+
+    if (!result) {
         previousResult = null;
         return;
     }
 
-    if (currentResult === previousResult) return;
+    if (
+        previousResult?.element === result.element &&
+        previousResult?.type === result.type
+    ) {
+        return;
+    }
 
-    submissionPending = false;
-    previousResult = currentResult;
+    if (result.type === "rejected") {
+        console.log("[GFG Sync] Submission rejected. Sync skipped.");
+        clearPendingSubmission();
+        return;
+    }
 
-    clearTimeout(submissionTimeout);
+    const acceptedSubmission = pendingSubmission;
+
+    clearPendingSubmission();
 
     console.log("[GFG Sync] Accepted submission detected!");
-    console.log(
-        "[GFG Sync] Accepted solution:",
-        pendingSubmission
-    );
 
-    // Send accepted solution to the background worker
     chrome.runtime.sendMessage({
         action: "acceptedSubmission",
-        submission: pendingSubmission
+        submission: acceptedSubmission
     })
     .then(response => {
         console.log("[GFG Sync] Background response:", response);
     })
     .catch(error => {
-        console.error("[GFG Sync] Background communication failed:", error);
+        console.error("[GFG Sync] Auto Sync failed:", error);
     });
 
-    pendingSubmission = null;
-    });
+});
 
 submissionObserver.observe(document.body, {
     childList: true,
@@ -218,3 +285,102 @@ submissionObserver.observe(document.body, {
     characterData: true,
     attributes: true
 });
+// function getAcceptedResult() {
+//     const heading = document.querySelector(
+//         '[class*="problems_problem_solved_successfully__"] h3'
+//     );
+
+//     if (
+//         heading &&
+//         heading.textContent.trim() === "Problem Solved Successfully" &&
+//         heading.getClientRects().length > 0
+//     ) {
+//         return heading;
+//     }
+
+//     return null;
+// }
+
+// let submissionPending = false;
+// let previousResult = null;
+// let submissionTimeout = null;
+// let pendingSubmission = null;
+// // Detect when the user clicks Submit
+// document.addEventListener("click", (event) => {
+//     const button = event.target.closest(
+//         "button, [role='button']"
+//     );
+
+//     if (!button) return;
+
+//     const buttonText = button.textContent.trim().toLowerCase();
+
+//     if (buttonText !== "submit" && buttonText !== "submit solution") {
+//         return;
+//     }
+
+//     previousResult = getAcceptedResult();
+
+//     pendingSubmission = captureSubmission();
+//     submissionPending = Boolean(pendingSubmission);
+
+//     if (!submissionPending) return;
+
+//     console.log("[GFG Sync] Submission snapshot captured");
+
+//     console.log("[GFG Sync] Submission detected");
+
+//     clearTimeout(submissionTimeout);
+
+//     // submissionTimeout = setTimeout(() => {
+//     //     submissionPending = false;
+//     // }, 120000);
+
+// }, true);
+
+// // Monitor changes in the submission result
+// const submissionObserver = new MutationObserver(() => {
+
+//     if (!submissionPending) return;
+
+//     const currentResult = getAcceptedResult();
+
+//     if (!currentResult) {
+//         previousResult = null;
+//         return;
+//     }
+
+//     if (currentResult === previousResult) return;
+
+//     submissionPending = false;
+//     previousResult = currentResult;
+
+//     clearTimeout(submissionTimeout);
+
+//     console.log("[GFG Sync] Accepted submission detected!");
+//     console.log(
+//         "[GFG Sync] Accepted solution:",
+//         pendingSubmission
+//     );
+
+//     // Send accepted solution to the background worker
+//     chrome.runtime.sendMessage({
+//         action: "acceptedSubmission",
+//         submission: pendingSubmission
+//     })
+//     .then(response => {
+//         console.log("[GFG Sync] Background response:", response);
+//     })
+//     .catch(error => {
+//         console.error("[GFG Sync] Background communication failed:", error);
+//     });
+
+//     pendingSubmission = null;
+//     });
+
+// submissionObserver.observe(document.body, {
+//     childList: true,
+//     subtree: true,
+//     characterData: true,
+//     attributes: true
+// });

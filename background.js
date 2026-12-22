@@ -1,3 +1,4 @@
+importScripts("sync-utils.js");
 console.log("[GFG Sync] Background service worker loaded");
 
 chrome.runtime.onMessage.addListener(
@@ -35,9 +36,36 @@ chrome.runtime.onMessage.addListener(
             submission
         );
 
-        sendResponse({
-            success: true,
-            message: "Accepted solution received by background"
-        });
+        chrome.storage.local.get(["repoSettings"])
+            .then(data => {
+
+                const settings = GfgSync.resolveSettings(
+                    data.repoSettings
+                );
+
+                const destinations = GfgSync.buildDestinations(
+                    submission,
+                    settings
+                );
+
+                console.log(
+                    "[GFG Sync] Auto Sync destinations:",
+                    destinations
+                );
+
+                sendResponse({
+                    success: true,
+                    message: "Sync destinations generated",
+                    destinations: destinations
+                });
+            })
+            .catch(error => {
+                sendResponse({
+                    success: false,
+                    message: error.message
+                });
+            });
+
+        return true;
     }
 );

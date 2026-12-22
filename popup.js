@@ -1,4 +1,13 @@
-
+const {
+    DEFAULT_SETTINGS,
+    resolveSettings,
+    normalizeTopicTag,
+    normalizeCode,
+    buildDestinations,
+    checkRepositoryAccess,
+    getExistingFile,
+    putSolution
+} = GfgSync;
 const problemElement = document.getElementById("problem");
 const statusElement = document.getElementById("status");
 const syncButton = document.getElementById("syncButton");
@@ -33,87 +42,87 @@ let activeSyncSummary = null;
 // -------------------------
 
 
-function normalizeTopicTag(tag) {
-    return tag
-        .trim()
-        .replace(/[^a-zA-Z0-9]+/g, "-")
-        .replace(/^-|-$/g, "");
-}
+// function normalizeTopicTag(tag) {
+//     return tag
+//         .trim()
+//         .replace(/[^a-zA-Z0-9]+/g, "-")
+//         .replace(/^-|-$/g, "");
+// }
 
 
-function getGitHubFileUrl(filePath, settings) {
-    const encodedPath = filePath
-        .split("/")
-        .map(encodeURIComponent)
-        .join("/");
+// function getGitHubFileUrl(filePath, settings) {
+//     const encodedPath = filePath
+//         .split("/")
+//         .map(encodeURIComponent)
+//         .join("/");
 
-    const owner = encodeURIComponent(settings.repoOwner);
-    const repo = encodeURIComponent(settings.repoName);
+//     const owner = encodeURIComponent(settings.repoOwner);
+//     const repo = encodeURIComponent(settings.repoName);
 
-    return `https://api.github.com/repos/${owner}/${repo}/contents/${encodedPath}`;
-}
+//     return `https://api.github.com/repos/${owner}/${repo}/contents/${encodedPath}`;
+// }
 
 
 // -------------------------
 // Code comparison helpers
 // -------------------------
 
-function normalizeCode(code) {
-    return code
-        .replace(/\r\n/g, "\n")
-        .replace(/\n+$/, "");
-}
+// function normalizeCode(code) {
+//     return code
+//         .replace(/\r\n/g, "\n")
+//         .replace(/\n+$/, "");
+// }
 
-function encodeBase64(text) {
-    const bytes = new TextEncoder().encode(text);
-    let binary = "";
+// function encodeBase64(text) {
+//     const bytes = new TextEncoder().encode(text);
+//     let binary = "";
 
-    for (let i = 0; i < bytes.length; i++) {
-        binary += String.fromCharCode(bytes[i]);
-    }
+//     for (let i = 0; i < bytes.length; i++) {
+//         binary += String.fromCharCode(bytes[i]);
+//     }
 
-    return btoa(binary);
-}
+//     return btoa(binary);
+// }
 
-function decodeBase64(base64) {
-    const binary = atob(base64.replace(/\s/g, ""));
-    const bytes = Uint8Array.from(
-        binary,
-        character => character.charCodeAt(0)
-    );
+// function decodeBase64(base64) {
+//     const binary = atob(base64.replace(/\s/g, ""));
+//     const bytes = Uint8Array.from(
+//         binary,
+//         character => character.charCodeAt(0)
+//     );
 
-    return new TextDecoder().decode(bytes);
-}
+//     return new TextDecoder().decode(bytes);
+// // }
 
-async function readResponse(response) {
-    const data = await response.json().catch(() => ({}));
+// async function readResponse(response) {
+//     const data = await response.json().catch(() => ({}));
 
-    if (!response.ok) {
-        throw new Error(
-            data.message || `GitHub API error: ${response.status}`
-        );
-    }
+//     if (!response.ok) {
+//         throw new Error(
+//             data.message || `GitHub API error: ${response.status}`
+//         );
+//     }
 
-    return data;
-}
+//     return data;
+// }
 
 
-async function checkRepositoryAccess(token, settings) {
-    const owner = encodeURIComponent(settings.repoOwner);
-    const repo = encodeURIComponent(settings.repoName);
+// async function checkRepositoryAccess(token, settings) {
+//     const owner = encodeURIComponent(settings.repoOwner);
+//     const repo = encodeURIComponent(settings.repoName);
 
-    const response = await fetch(
-        `https://api.github.com/repos/${owner}/${repo}`,
-        {
-            headers: {
-                Authorization: `Bearer ${token}`,
-                Accept: "application/vnd.github+json"
-            }
-        }
-    );
+//     const response = await fetch(
+//         `https://api.github.com/repos/${owner}/${repo}`,
+//         {
+//             headers: {
+//                 Authorization: `Bearer ${token}`,
+//                 Accept: "application/vnd.github+json"
+//             }
+//         }
+//     );
 
-    await readResponse(response);
-}
+//     await readResponse(response);
+// }
 
 
 // -------------------------
@@ -247,12 +256,12 @@ async function loadSavedToken() {
 }
 
 
-const DEFAULT_SETTINGS = {
-    repoOwner: "Heena-Sabharwal",
-    repoName: "GeekforGeeks-Solutions",
-    repoBranch: "main",
-    repoFolder: "GFG"
-};
+// const DEFAULT_SETTINGS = {
+//     repoOwner: "Heena-Sabharwal",
+//     repoName: "GeekforGeeks-Solutions",
+//     repoBranch: "main",
+//     repoFolder: "GFG"
+// };
 
 async function loadSavedSettings() {
     const data = await chrome.storage.local.get(["repoSettings"]);
@@ -472,35 +481,35 @@ async function extractProblem(tab) {
 // Check GitHub file
 // -------------------------
 
-async function getExistingFile(fileUrl, token) {
-    const response = await fetch(fileUrl, {
-        headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/vnd.github+json"
-        }
-    });
+// async function getExistingFile(fileUrl, token) {
+//     const response = await fetch(fileUrl, {
+//         headers: {
+//             Authorization: `Bearer ${token}`,
+//             Accept: "application/vnd.github+json"
+//         }
+//     });
 
-    // Only a confirmed 404 means the file is absent.
-    // Authentication, permission, and network errors must not
-    // be treated as evidence that the file does not exist.
-    if (response.status === 404) {
-        return null;
-    }
+//     // Only a confirmed 404 means the file is absent.
+//     // Authentication, permission, and network errors must not
+//     // be treated as evidence that the file does not exist.
+//     if (response.status === 404) {
+//         return null;
+//     }
 
-    const file = await readResponse(response);
+//     const file = await readResponse(response);
 
-    if (!file.content || !file.sha) {
-        throw new Error(
-            "Could not retrieve the existing file content and SHA."
-        );
-    }
+//     if (!file.content || !file.sha) {
+//         throw new Error(
+//             "Could not retrieve the existing file content and SHA."
+//         );
+//     }
 
-    return {
-        sha: file.sha,
-        content: decodeBase64(file.content),
-        url: file.html_url
-    };
-}
+//     return {
+//         sha: file.sha,
+//         content: decodeBase64(file.content),
+//         url: file.html_url
+//     };
+// }
 
 // -------------------------
 // Display safe-update preview
@@ -583,39 +592,12 @@ function finishPendingReviews() {
 // -------------------------
 // Upload new or confirmed solution
 // -------------------------
-
 async function uploadSolution(attempt, existingFile) {
-        const {
-        problem,
-        filePath,
-        fileUrl,
-        token,
-        settings
-    } = attempt;
 
-    const uploadData = {
-        message: existingFile
-            ? `Update solution: ${problem.title}`
-            : `Add solution: ${problem.title}`,
-        content: encodeBase64(problem.code),
-        branch: settings.repoBranch
-    };
+    const { problem, filePath } = attempt;
 
-    if (existingFile) {
-        uploadData.sha = existingFile.sha;
-    }
+    const data = await putSolution(attempt, existingFile);
 
-    const response = await fetch(fileUrl, {
-        method: "PUT",
-        headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/vnd.github+json",
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify(uploadData)
-    });
-
-    const data = await readResponse(response);
     const action = existingFile ? "updated" : "created";
 
     await recordHistory({
@@ -633,7 +615,6 @@ async function uploadSolution(attempt, existingFile) {
         ? "Solution updated successfully!"
         : "Solution uploaded successfully!";
 }
-
 // -------------------------
 // Main sync workflow
 // -------------------------
@@ -651,36 +632,38 @@ syncButton.addEventListener("click", async () => {
         if (!token) {
             throw new Error("Save your GitHub token first.");
         }
-
         const settingsData = await chrome.storage.local.get(["repoSettings"]);
 
-        const settings = {
-            ...DEFAULT_SETTINGS,
-            ...(settingsData.repoSettings || {})
-        };
+        const settings = resolveSettings(settingsData.repoSettings);
+        //const settingsData = await chrome.storage.local.get(["repoSettings"]);
+        
+        // const settings = {
+        //     ...DEFAULT_SETTINGS,
+        //     ...(settingsData.repoSettings || {})
+        // };
 
-        if (
-            !settings.repoOwner ||
-            !settings.repoName ||
-            !settings.repoBranch
-        ) {
-            throw new Error(
-                "Please configure your GitHub repository settings first."
-            );
-        }
+        // if (
+        //     !settings.repoOwner ||
+        //     !settings.repoName ||
+        //     !settings.repoBranch
+        // ) {
+        //     throw new Error(
+        //         "Please configure your GitHub repository settings first."
+        //     );
+        // }
 
-        settings.repoFolder = (settings.repoFolder || "")
-            .trim()
-            .replace(/^\/+|\/+$/g, "");
+        // settings.repoFolder = (settings.repoFolder || "")
+        //     .trim()
+        //     .replace(/^\/+|\/+$/g, "");
 
-        if (
-            settings.repoFolder &&
-            settings.repoFolder.split("/").some(
-                part => !part || part === "." || part === ".."
-            )
-        ) {
-            throw new Error("Please enter a valid destination folder.");
-        }
+        // if (
+        //     settings.repoFolder &&
+        //     settings.repoFolder.split("/").some(
+        //         part => !part || part === "." || part === ".."
+        //     )
+        // ) {
+        //     throw new Error("Please enter a valid destination folder.");
+        // }
 
         statusElement.textContent = "Checking repository access...";
         await checkRepositoryAccess(token, settings);
@@ -741,75 +724,75 @@ syncButton.addEventListener("click", async () => {
         }
 
                 
-        const languageConfig = {
-            cpp: {
-                folder: "CPP",
-                extension: ".cpp"
-            },
-            python: {
-                folder: "Python",
-                extension: ".py"
-            },
-            java: {
-                folder: "Java",
-                extension: ".java"
-            },
-            javascript: {
-                folder: "JavaScript",
-                extension: ".js"
-            },
-            typescript: {
-                folder: "TypeScript",
-                extension: ".ts"
-            },
-            c: {
-                folder: "C",
-                extension: ".c"
-            }
-        };
+        // const languageConfig = {
+        //     cpp: {
+        //         folder: "CPP",
+        //         extension: ".cpp"
+        //     },
+        //     python: {
+        //         folder: "Python",
+        //         extension: ".py"
+        //     },
+        //     java: {
+        //         folder: "Java",
+        //         extension: ".java"
+        //     },
+        //     javascript: {
+        //         folder: "JavaScript",
+        //         extension: ".js"
+        //     },
+        //     typescript: {
+        //         folder: "TypeScript",
+        //         extension: ".ts"
+        //     },
+        //     c: {
+        //         folder: "C",
+        //         extension: ".c"
+        //     }
+        // };
 
-        const language = problem.language;
-        const config = languageConfig[language];
+        // const language = problem.language;
+        // const config = languageConfig[language];
 
-        if (!config) {
-            statusElement.textContent =
-                `Unsupported or undetected language: ${language}`;
-            return;
-        }
+        // if (!config) {
+        //     statusElement.textContent =
+        //         `Unsupported or undetected language: ${language}`;
+        //     return;
+        // }
 
         
-        const fileName =
-            problem.title
-                .replace(/[^a-zA-Z0-9]+/g, "-")
-                .replace(/^-|-$/g, "") +
-            config.extension;
+        // const fileName =
+        //     problem.title
+        //         .replace(/[^a-zA-Z0-9]+/g, "-")
+        //         .replace(/^-|-$/g, "") +
+        //     config.extension;
 
-        const topicTags = [
-            ...new Set(
-                (problem.topicTags || [])
-                    .map(normalizeTopicTag)
-                    .filter(Boolean)
-            )
-        ];
+        // const topicTags = [
+        //     ...new Set(
+        //         (problem.topicTags || [])
+        //             .map(normalizeTopicTag)
+        //             .filter(Boolean)
+        //     )
+        // ];
 
-        const topics = topicTags.length > 0
-            ? topicTags
-            : ["Other"];
+        // const topics = topicTags.length > 0
+        //     ? topicTags
+        //     : ["Other"];
 
-        const destinations = topics.map(topic => {
-            const filePath = [
-                settings.repoFolder,
-                topic,
-                config.folder,
-                fileName
-            ].filter(Boolean).join("/");
+        // const destinations = topics.map(topic => {
+        //     const filePath = [
+        //         settings.repoFolder,
+        //         topic,
+        //         config.folder,
+        //         fileName
+        //     ].filter(Boolean).join("/");
 
-            return {
-                filePath,
-                fileUrl: getGitHubFileUrl(filePath, settings)
-            };
-        });
-
+        //     return {
+        //         filePath,
+        //         fileUrl: getGitHubFileUrl(filePath, settings)
+        //     };
+        // });
+        const destinations = buildDestinations(problem, settings);
         console.log("GitHub destinations:", destinations);
 
         // Temporary test: display the planned destinations.
@@ -847,7 +830,8 @@ syncButton.addEventListener("click", async () => {
 
                 const existingFile = await getExistingFile(
                     destination.fileUrl,
-                    token
+                    token,
+                    settings.repoBranch
                 );
 
                 if (!existingFile) {

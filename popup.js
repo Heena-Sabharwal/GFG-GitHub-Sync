@@ -988,34 +988,67 @@ cancelUpdateButton.addEventListener("click", async () => {
     // statusElement.textContent =
     //     `Skipped overwrite for ${filePath}.`;
 });
-
 const autoSyncToggle = document.getElementById("autoSyncEnabled");
+const autoOverwriteToggle = document.getElementById("autoSyncOverwrite");
 const autoSyncStatus = document.getElementById("autoSyncStatus");
+
+let savedAutoSyncPreferences = {
+    autoSyncEnabled: false,
+    autoSyncOverwrite: false
+};
+
+function renderAutoSyncPreferences() {
+
+    autoSyncToggle.checked =
+        savedAutoSyncPreferences.autoSyncEnabled;
+
+    autoOverwriteToggle.checked =
+        savedAutoSyncPreferences.autoSyncEnabled &&
+        savedAutoSyncPreferences.autoSyncOverwrite;
+
+    autoSyncToggle.disabled = false;
+
+    autoOverwriteToggle.disabled =
+        !savedAutoSyncPreferences.autoSyncEnabled;
+}
 
 async function loadAutoSyncSetting() {
 
     autoSyncToggle.disabled = true;
+    autoOverwriteToggle.disabled = true;
 
     try {
         const data = await chrome.storage.local.get([
-            "autoSyncEnabled"
+            "autoSyncEnabled",
+            "autoSyncOverwrite"
         ]);
 
-        autoSyncToggle.checked = data.autoSyncEnabled === true;
-        autoSyncToggle.disabled = false;
+        savedAutoSyncPreferences = {
+            autoSyncEnabled: data.autoSyncEnabled === true,
+            autoSyncOverwrite:
+                data.autoSyncEnabled === true &&
+                data.autoSyncOverwrite === true
+        };
+
+        renderAutoSyncPreferences();
 
     } catch (error) {
-        autoSyncStatus.textContent = "Could not load Auto Sync setting.";
+        autoSyncStatus.textContent =
+            "Could not load Auto Sync settings.";
     }
 }
 
-autoSyncToggle.addEventListener("change", async () => {
+async function saveAutoSyncPreferences() {
 
     const enabled = autoSyncToggle.checked;
+    const overwrite = enabled && autoOverwriteToggle.checked;
+
     autoSyncToggle.disabled = true;
+    autoOverwriteToggle.disabled = true;
 
     try {
         if (enabled) {
+
             const data = await chrome.storage.local.get([
                 "githubToken",
                 "repoSettings"
@@ -1028,23 +1061,44 @@ autoSyncToggle.addEventListener("change", async () => {
             resolveSettings(data.repoSettings);
         }
 
-        await chrome.storage.local.set({
-            autoSyncEnabled: enabled
-        });
+        const preferences = {
+            autoSyncEnabled: enabled,
+            autoSyncOverwrite: overwrite
+        };
 
-        autoSyncStatus.textContent = enabled
-            ? "Auto Sync enabled."
-            : "Auto Sync disabled.";
+        await chrome.storage.local.set(preferences);
+
+        savedAutoSyncPreferences = preferences;
+
+        if (!enabled) {
+            autoSyncStatus.textContent = "Auto Sync disabled.";
+        } else if (overwrite) {
+            autoSyncStatus.textContent =
+                "Auto Sync and automatic updates enabled.";
+        } else {
+            autoSyncStatus.textContent =
+                "Auto Sync enabled. Existing files protected.";
+        }
 
     } catch (error) {
-        autoSyncToggle.checked = !enabled;
+
         autoSyncStatus.textContent = error.message;
 
     } finally {
-        autoSyncToggle.disabled = false;
-    }
-});
 
+        renderAutoSyncPreferences();
+    }
+}
+
+autoSyncToggle.addEventListener(
+    "change",
+    saveAutoSyncPreferences
+);
+
+autoOverwriteToggle.addEventListener(
+    "change",
+    saveAutoSyncPreferences
+);
 // -------------------------
 // Initialize popup
 // -------------------------

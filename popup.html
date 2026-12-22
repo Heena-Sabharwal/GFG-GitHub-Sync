@@ -166,6 +166,23 @@
                         >
                     </label>
 
+                    <label class="auto-sync-row auto-sync-update-row">
+                        <div>
+                            <strong>Automatically update solutions</strong>
+                            <p id="autoSyncOverwriteDescription">
+                                Replace existing files when accepted code changes.
+                            </p>
+                        </div>
+
+                        <input
+                            type="checkbox"
+                            id="autoSyncOverwrite"
+                            class="auto-sync-toggle"
+                            role="switch"
+                            aria-describedby="autoSyncOverwriteDescription"
+                            disabled
+                        >
+                    </label>
                     <p id="autoSyncStatus"
                     class="inline-feedback"
                     role="status"

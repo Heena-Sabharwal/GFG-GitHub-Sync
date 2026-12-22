@@ -208,6 +208,11 @@ pre { max-height: 125px; margin: 0; padding: 9px; overflow: auto; white-space: p
     cursor: not-allowed;
 }
 
+.auto-sync-update-row {
+    border-top: 1px solid var(--border);
+    margin-top: 12px;
+    padding-top: 12px;
+}
 /* body {
             width: 340px;
             padding: 16px;

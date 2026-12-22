@@ -15,22 +15,31 @@
         "https://geeksforgeeks.org/*",
         "https://api.github.com/*"
     ],
-
+    "background": {
+        "service_worker": "background.js"
+    },
     "action": {
         "default_popup": "popup.html",
         "default_title": "GFG GitHub Sync"
     },
 
     "content_scripts": [
-        {
-            "matches": [
-                "https://www.geeksforgeeks.org/*",
-                "https://geeksforgeeks.org/*"
-            ],
-            "js": [
-                "content.js"
-            ],
-            "run_at": "document_idle"
-        }
-    ]
+    {
+        "matches": [
+            "https://www.geeksforgeeks.org/problems/*",
+            "https://geeksforgeeks.org/problems/*"
+        ],
+        "js": ["editor-bridge.js"],
+        "world": "MAIN",
+        "run_at": "document_idle"
+    },
+    {
+        "matches": [
+            "https://www.geeksforgeeks.org/*",
+            "https://geeksforgeeks.org/*"
+        ],
+        "js": ["content.js"],
+        "run_at": "document_idle"
+    }
+]
 }

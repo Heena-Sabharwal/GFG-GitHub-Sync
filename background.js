@@ -4,6 +4,47 @@ console.log("[GFG Sync] Background service worker loaded");
 
 let autoSyncQueue = Promise.resolve();
 
+let historyQueue = Promise.resolve();
+
+const HISTORY_LIMIT = 50;
+
+function saveHistoryEntries(entries) {
+
+    const task = historyQueue.then(async () => {
+
+        const data = await chrome.storage.local.get([
+            "syncHistory"
+        ]);
+
+        const history = Array.isArray(data.syncHistory)
+            ? data.syncHistory
+            : [];
+
+        const newEntries = entries.map(entry => ({
+            id: crypto.randomUUID(),
+            timestamp: new Date().toISOString(),
+            title: entry.title,
+            filePath: entry.filePath || "",
+            status: entry.status,
+            url: entry.url || "",
+            source: entry.source || "",
+            mode: entry.mode,
+            message: entry.message || ""
+        }));
+
+        await chrome.storage.local.set({
+            syncHistory: [
+                ...newEntries.reverse(),
+                ...history
+            ].slice(0, HISTORY_LIMIT)
+        });
+    });
+
+    historyQueue = task.catch(() => {});
+
+    return task;
+}
+
 async function autoSyncSubmission(submission) {
 
     const storage = await chrome.storage.local.get([
@@ -153,10 +194,105 @@ async function autoSyncSubmission(submission) {
         results
     };
 }
+async function recordAutomaticHistory(submission, response) {
 
+    // Do not record anything when Auto Sync is disabled.
+    if (response.skipped) return response;
+
+    const results = response.results || [];
+
+    const statusMessages = {
+        created: "New solution automatically uploaded.",
+        updated: "Existing solution automatically updated.",
+        unchanged: "No changes detected. Commit skipped.",
+        "existing-file-preserved": "Automatic updates disabled."
+    };
+
+    const entries = results.map(result => ({
+        title: submission.title,
+        filePath: result.filePath,
+        status: result.status,
+        url: result.url || "",
+        source: submission.source,
+        mode: "auto",
+        message: result.message ||
+            statusMessages[result.status] || ""
+    }));
+
+    if (response.message === "Auto Sync was disabled.") {
+        entries.push({
+            title: submission.title,
+            status: "cancelled",
+            mode: "auto",
+            message: response.message
+        });
+
+    } else if (
+        !response.success &&
+        !results.some(result => result.status === "failed")
+    ) {
+        entries.push({
+            title: submission.title,
+            status: "failed",
+            mode: "auto",
+            message: response.message || "Automatic sync failed."
+        });
+    }
+
+    if (!entries.length) return response;
+
+    try {
+        await saveHistoryEntries(entries);
+
+        return {
+            ...response,
+            historySaved: true
+        };
+
+    } catch (error) {
+
+        console.error("[GFG Sync] History save failed:", error);
+
+        return {
+            ...response,
+            historySaved: false
+        };
+    }
+}
 chrome.runtime.onMessage.addListener(
     (message, sender, sendResponse) => {
+        if (message.action === "recordSyncHistory") {
 
+            if (
+                sender.id !== chrome.runtime.id ||
+                sender.url !== chrome.runtime.getURL("popup.html")
+            ) {
+                sendResponse({
+                    success: false,
+                    message: "Invalid history request."
+                });
+
+                return;
+            }
+
+            saveHistoryEntries([
+                {
+                    ...message.entry,
+                    mode: "manual"
+                }
+            ])
+            .then(() => {
+                sendResponse({ success: true });
+            })
+            .catch(error => {
+                sendResponse({
+                    success: false,
+                    message: error.message
+                });
+            });
+
+            return true;
+        }
         if (message.action !== "acceptedSubmission") {
             return;
         }
@@ -215,9 +351,25 @@ chrome.runtime.onMessage.addListener(
         }
 
         // Process automatic sync requests sequentially.
-        const task = autoSyncQueue.then(() =>
-            autoSyncSubmission(submission)
-        );
+        const task = autoSyncQueue.then(async () => {
+
+            let response;
+
+            try {
+                response = await autoSyncSubmission(submission);
+
+            } catch (error) {
+                response = {
+                    success: false,
+                    message: error.message
+                };
+            }
+
+            return await recordAutomaticHistory(
+                submission,
+                response
+            );
+        });
 
         autoSyncQueue = task.catch(() => {});
 

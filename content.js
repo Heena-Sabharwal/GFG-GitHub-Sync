@@ -228,6 +228,116 @@ document.addEventListener("click", event => {
 
 }, true);
 
+function showAutoSyncFeedback(response) {
+
+    if (!response || response.skipped) return;
+
+    const results = response.results || [];
+
+    const counts = {
+        created: 0,
+        updated: 0,
+        unchanged: 0,
+        "existing-file-preserved": 0,
+        failed: 0
+    };
+
+    for (const result of results) {
+        if (Object.hasOwn(counts, result.status)) {
+            counts[result.status]++;
+        }
+    }
+
+    const messages = [];
+
+    if (counts.created) {
+        messages.push(`${counts.created} uploaded`);
+    }
+
+    if (counts.updated) {
+        messages.push(`${counts.updated} updated`);
+    }
+
+    if (counts.unchanged) {
+        messages.push(`${counts.unchanged} unchanged`);
+    }
+
+    if (counts["existing-file-preserved"]) {
+        messages.push(
+            `${counts["existing-file-preserved"]} existing files preserved`
+        );
+    }
+
+    if (counts.failed) {
+        messages.push(`${counts.failed} failed`);
+
+        const failedResult = results.find(
+            result => result.status === "failed"
+        );
+
+        if (failedResult?.message) {
+            messages.push(failedResult.message);
+        }
+    }
+
+    if (!response.success && !counts.failed) {
+        messages.push(response.message || "Auto Sync failed.");
+    }
+
+    if (response.historySaved === false) {
+        messages.push("History could not be saved.");
+    }
+
+    document.getElementById("gfg-sync-toast")?.remove();
+
+    const toast = document.createElement("div");
+    toast.id = "gfg-sync-toast";
+
+    const color = response.success ? "#48e0a0" : "#ff8b91";
+
+    toast.style.cssText = `
+        position: fixed;
+        bottom: 75px;
+        right: 24px;
+        z-index: 2147483647;
+        max-width: min(320px, calc(100vw - 48px));
+        padding: 15px 18px;
+        border: 1px solid ${color};
+        border-radius: 12px;
+        background: #0d1d19;
+        color: #e8f5ee;
+        box-shadow: 0 6px 24px rgba(0,0,0,0.25);
+        font-family: Arial, sans-serif;
+        font-size: 13px;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+        pointer-events: none;
+    `;
+
+    toast.setAttribute("role", "status");
+    toast.setAttribute("aria-live", "polite");
+
+    const title = document.createElement("strong");
+    title.textContent = "GFG GitHub Sync";
+    title.style.color = color;
+
+    const description = document.createElement("div");
+
+    description.textContent = messages.length
+        ? messages.join(" · ")
+        : response.message || "Auto Sync completed.";
+
+    description.style.marginTop = "5px";
+
+    toast.append(title, description);
+
+    document.body.appendChild(toast);
+
+    setTimeout(() => {
+        toast.remove();
+    }, 5000);
+}
+
 const submissionObserver = new MutationObserver(() => {
 
     if (!pendingSubmission || detectionBlocked) return;
@@ -272,9 +382,19 @@ const submissionObserver = new MutationObserver(() => {
     })
     .then(response => {
         console.log("[GFG Sync] Background response:", response);
+
+        showAutoSyncFeedback(response || {
+            success: false,
+            message: "No response from background worker."
+        });
     })
     .catch(error => {
         console.error("[GFG Sync] Auto Sync failed:", error);
+
+        showAutoSyncFeedback({
+            success: false,
+            message: error.message
+        });
     });
 
 });

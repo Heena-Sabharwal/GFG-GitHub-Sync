@@ -128,24 +128,44 @@ let activeSyncSummary = null;
 // -------------------------
 // Sync history
 // -------------------------
-
 async function recordHistory(entry) {
-    const result = await chrome.storage.local.get(["syncHistory"]);
-    const history = Array.isArray(result.syncHistory)
-        ? result.syncHistory
-        : [];
 
-    history.unshift({
-        id: crypto.randomUUID(),
-        timestamp: new Date().toISOString(),
-        ...entry
-    });
+    try {
+        const response = await chrome.runtime.sendMessage({
+            action: "recordSyncHistory",
+            entry: entry
+        });
 
-    await chrome.storage.local.set({
-        syncHistory: history.slice(0, HISTORY_LIMIT)
-    });
+        if (!response?.success) {
+            throw new Error(
+                response?.message || "Could not save history."
+            );
+        }
 
-    await renderHistory();
+    } catch (error) {
+        console.error("[GFG Sync] History error:", error);
+    }
+
+    await renderHistory().catch(console.error);
+}
+
+
+function formatHistoryStatus(status) {
+
+    const labels = {
+        created: "Created",
+        updated: "Updated",
+        unchanged: "Unchanged",
+        failed: "Failed",
+        cancelled: "Cancelled",
+        "existing-file-preserved": "Existing file preserved"
+    };
+
+    return labels[status] || status || "Recorded";
+}
+
+function formatHistoryMode(entry) {
+    return entry.mode === "auto" ? "Auto Sync" : "Manual Sync";
 }
 
 function renderHomeActivity(history) {
@@ -177,7 +197,9 @@ function renderHomeActivity(history) {
     title.textContent = latest.title || "Unknown problem";
     const details = document.createElement("p");
     const timestamp = latest.timestamp ? new Date(latest.timestamp).toLocaleString() : "Recent activity";
-    details.textContent = `${latest.status || "Sync recorded"} · ${timestamp}`;
+    details.textContent =
+    `${formatHistoryMode(latest)} · ` +
+    `${formatHistoryStatus(latest.status)} · ${timestamp}`;
     copy.append(title, details);
     activityElement.append(icon, copy);
 }
@@ -208,8 +230,9 @@ async function renderHistory() {
 
         const details = document.createElement("p");
         details.textContent =
-            `${item.status} · ${new Date(item.timestamp).toLocaleString()}`;
-
+            `${formatHistoryMode(item)} · ` +
+            `${formatHistoryStatus(item.status)} · ` +
+            new Date(item.timestamp).toLocaleString();
         const path = document.createElement("p");
         path.className = "muted";
         path.textContent = item.filePath || "";
@@ -1107,3 +1130,13 @@ loadSavedToken().catch(console.error);
 renderHistory().catch(console.error);
 loadSavedSettings().catch(console.error);
 loadAutoSyncSetting().catch(console.error);
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+
+    if (
+        areaName === "local" &&
+        changes.syncHistory
+    ) {
+        renderHistory().catch(console.error);
+    }
+});
